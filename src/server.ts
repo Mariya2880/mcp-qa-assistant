@@ -6,6 +6,7 @@ import { registerHistoryTool } from './tools/historyTool.js';
 import { registerExportTool, type ExportOptions } from './tools/exportTool.js';
 import { registerJiraTool, type JiraOptions } from './tools/jiraTool.js';
 import { registerTraceTool } from './tools/traceTool.js';
+import { registerSummaryTool, type SummaryOptions } from './tools/summaryTool.js';
 import { registerTestCasesPrompt } from './prompts/testCasesPrompt.js';
 
 export const SERVER_NAME = 'mcp-qa-assistant';
@@ -18,6 +19,7 @@ export const SERVER_VERSION = '0.1.0';
 export interface ServerOptions {
   export?: ExportOptions;
   jira?: JiraOptions;
+  summary?: SummaryOptions;
 }
 
 export function createServer(options: ServerOptions = {}): McpServer {
@@ -41,6 +43,7 @@ export function createServer(options: ServerOptions = {}): McpServer {
   registerExportTool(server, options.export);
   registerJiraTool(server, options.jira);
   registerTraceTool(server);
+  registerSummaryTool(server, options.summary);
 
   registerTestCasesPrompt(server);
 
