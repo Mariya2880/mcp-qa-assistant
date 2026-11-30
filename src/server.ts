@@ -5,12 +5,14 @@ import { registerCompareTool } from './tools/compareTool.js';
 import { registerHistoryTool } from './tools/historyTool.js';
 import { registerExportTool, type ExportOptions } from './tools/exportTool.js';
 import { registerJiraTool, type JiraOptions } from './tools/jiraTool.js';
+import { registerTraceTool } from './tools/traceTool.js';
+import { registerTestCasesPrompt } from './prompts/testCasesPrompt.js';
 
 export const SERVER_NAME = 'mcp-qa-assistant';
 export const SERVER_VERSION = '0.1.0';
 
 /**
- * Builds the MCP server and registers its tools.
+ * Builds the MCP server and registers its tools and prompts.
  * Kept separate from the stdio entry point so tests can connect to it in memory.
  */
 export interface ServerOptions {
@@ -38,6 +40,9 @@ export function createServer(options: ServerOptions = {}): McpServer {
   registerHistoryTool(server);
   registerExportTool(server, options.export);
   registerJiraTool(server, options.jira);
+  registerTraceTool(server);
+
+  registerTestCasesPrompt(server);
 
   return server;
 }

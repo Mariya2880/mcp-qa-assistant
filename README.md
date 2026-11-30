@@ -4,7 +4,7 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
 ![MCP](https://img.shields.io/badge/Model_Context_Protocol-server-6E56CF)
 
-An **MCP (Model Context Protocol) server** that gives AI assistants such as Claude practical QA tools for triaging test runs. It reads a Playwright JSON report, lists what failed or flaked, explains a single failure down to the failing step, drafts a bug report that is ready to review, and can file it as a GitHub or Jira issue (after a preview).
+An **MCP (Model Context Protocol) server** that gives AI assistants such as Claude practical QA tools for triaging test runs. It reads a Playwright JSON report, lists what failed or flaked, explains a single failure down to the failing step, drafts a bug report that is ready to review, and can file it as a GitHub or Jira issue (after a preview). It also works before the code exists: it turns user stories into test cases and traces acceptance criteria to the tests that cover them.
 
 **Why:** triaging a red CI run means opening the report, finding the failures, reading errors and digging out traces. This server gives an assistant structured access to the same information, so you can ask *"what broke in last night's run, and draft the bug for the checkout failure"* and get an answer based on the actual report.
 
@@ -19,7 +19,16 @@ An **MCP (Model Context Protocol) server** that gives AI assistants such as Clau
 | `flaky_history` | `reportPaths` (2+, oldest first), `top?` | Ranks tests that flaked or failed in some runs but passed in others, with a per-run timeline; tests failing every time are listed separately |
 | `export_bug_to_github` | `reportPath`, `test`, `repo`, `labels?`, `dryRun?` (default `true`) | Turns the drafted bug into a GitHub issue labelled `bug` + `severity:…`. **Dry run by default**; creates the issue only with `dryRun: false` and a `GITHUB_TOKEN` |
 | `export_bug_to_jira` | `reportPath`, `test`, `projectKey`, `issueType?` (default `Bug`), `labels?`, `attachEvidence?` (default `true`), `dryRun?` (default `true`) | Turns the drafted bug into a Jira issue labelled `bug` + `severity-…`, with the description converted to Atlassian Document Format, and uploads the test's screenshot, trace and video as attachments. **Dry run by default**; creates the issue only with `dryRun: false` and Jira credentials |
+| `trace_acceptance_criteria` | `reportPath`, `criteria` (one per item, e.g. `AC-1: …`) | Requirements traceability: links each criterion to tests tagged `@AC-1` (or with the ID in an annotation), shows how they did in this run, lists keyword-based **possible** matches separately, and flags criteria with no test |
 | `ping` | none | Health check |
+
+## Prompts
+
+MCP prompts are reusable, parameterised instructions the AI client can offer as a command (in Claude Desktop, under the **+** menu).
+
+| Prompt | Arguments | What it produces |
+|---|---|---|
+| `test_cases_from_story` | `story`, `acceptanceCriteria?`, `context?` | Test cases from a user story, derived with equivalence partitioning, boundary values and decision tables: a table with ID, the criterion it covers, technique, steps, expected result, priority and whether to automate (UI or API), plus open questions for the product owner and the `@AC-n` tag for each automated test |
 
 ### Example: `list_failures`
 Output from the real server on [`examples/sample-report.json`](examples/sample-report.json):
@@ -92,6 +101,30 @@ Assertion expected: `3.84`
 
 ## Actual result
 Assertion received: `3.83`
+```
+
+### Example: `trace_acceptance_criteria`
+
+```text
+Traceability for 5 acceptance criteria: 1 passing, 2 failing, 0 not run, 2 without a linked test.
+
+AC-1 A customer can buy several items with correct totals
+  Status: covered, FAILING or flaky
+  ✗ linked: ui/checkout.spec.ts › End-to-end purchase › a customer can buy several items with correct totals [chromium] (failed)
+
+AC-2 The details page shows the same name and price as the list
+  Status: covered, passing
+  ✓ linked: ui/products.spec.ts › Product details page › shows the same name and price as the product clicked in the list [chromium] (passed)
+
+AC-3 Adding to cart on the details page updates the products page
+  Status: covered, FAILING or flaky
+  ~ linked: ui/products.spec.ts › Product details page › add to cart on the details page is reflected back on the products page [chromium] (flaky)
+  ? possible match (shares: detail, page, product): ui/products.spec.ts › Product details page › shows the same name and price as the product clicked in the list [chromium] (passed)
+
+AC-4 The cart badge shows the number of items in the cart
+  Status: NO linked test
+  → Candidate for a new test.
+…
 ```
 
 ### Example: `export_bug_to_github` (dry run, the default)
@@ -219,6 +252,8 @@ Then call `list_failures` with `reportPath` set to `examples/sample-report.json`
 - *"Here are this week's nightly reports. Which tests are the least reliable?"*
 - *"Preview a GitHub issue for the checkout failure in `my-org/web-shop`. If it looks right, create it."*
 - *"File the same bug in Jira project SHOP, but show me the preview first."*
+- *"Use test_cases_from_story for this story: As a shopper I want to apply a discount code at checkout."*
+- *"Here are the acceptance criteria for the checkout story. Which ones have no automated test in `./report.json`?"*
 
 ## Design decisions
 
@@ -233,10 +268,12 @@ Then call `list_failures` with `reportPath` set to `examples/sample-report.json`
 - **Secrets stay out of the conversation.** The GitHub token and Jira credentials come from the environment, never from tool arguments. API errors are translated into plain-language causes; for a Jira 400, the field-level reason Jira gives (such as an unknown issue type) is passed on, because it usually names the exact fix.
 - **One bug, two trackers.** Both exports start from the same drafted report. For Jira, a small converter turns that Markdown into Atlassian Document Format (headings, lists, code blocks, bold/code/italic), so the issue keeps its structure instead of arriving as raw text.
 - **Evidence travels with the bug.** The Jira export uploads the screenshot, trace and video from every failing attempt (traces are often only recorded on retry). Missing, inline or oversized files (over Jira's default 10 MB) are listed as "not attached" with the reason, never dropped silently. The issue is created first; if the upload then fails, the result says so and keeps the issue, rather than reporting an error for something that half-succeeded. GitHub's issues API has no file upload, so GitHub issues list the evidence paths instead.
+- **Traceability you can trust.** Only an explicit link (the criterion ID as a tag or annotation) counts as coverage. Keyword overlap is shown as a *possible* match to confirm, because "the test title mentions the cart" is not the same as "the cart rule is tested". A linked test that is flaky counts as failing coverage: a criterion that only sometimes passes is not met.
+- **Prompt and tool work as a pair.** `test_cases_from_story` assigns `AC-n` IDs and recommends the `@AC-n` tag for every case to automate; `trace_acceptance_criteria` later checks exactly those tags against a real run. Test design and test results stay connected.
 
 ## Testing
 
-95 Vitest tests. Tool tests connect a **real MCP client over an in-memory transport**, so they exercise the actual JSON-RPC surface and input schemas, not internal functions. They cover parsing, outcome mapping, step and error extraction, flaky handling, run comparison, flakiness history, GitHub and Jira export (with the APIs mocked, so tests never create real issues), Markdown-to-ADF conversion, evidence collection and upload (against real files in a temporary folder), bad input, schema validation and the full bug-report content.
+108 Vitest tests. Tool tests connect a **real MCP client over an in-memory transport**, so they exercise the actual JSON-RPC surface and input schemas, not internal functions. They cover parsing, outcome mapping, step and error extraction, flaky handling, run comparison, flakiness history, GitHub and Jira export (with the APIs mocked, so tests never create real issues), Markdown-to-ADF conversion, requirements tracing (explicit vs possible links, status rules), the test-case prompt (listed and served over MCP), evidence collection and upload (against real files in a temporary folder), bad input, schema validation and the full bug-report content.
 
 | Script | Purpose |
 | --- | --- |
@@ -253,15 +290,16 @@ CI runs lint, typecheck, tests and build on every pull request.
 ```
 src/
 ├── index.ts              # stdio entry point
-├── server.ts             # creates the server and registers tools
+├── server.ts             # creates the server and registers tools and prompts
 ├── report/
 │   ├── types.ts          # Zod schema for Playwright's JSON report
 │   ├── parse.ts          # flattens suites into test cases, finds tests
 │   ├── bugReport.ts      # severity rules and bug-report drafting
 │   ├── compare.ts        # matching and classifying tests across two runs
-│   └── history.ts        # per-test history and instability ranking
-├── integrations/
-│   └── github.ts         # issue mapping and GitHub REST API client
+│   ├── history.ts        # per-test history and instability ranking
+│   └── trace.ts          # acceptance criteria → test traceability
+├── integrations/         # GitHub and Jira clients, ADF converter, evidence files
+├── prompts/              # MCP prompt definitions
 └── tools/                # MCP tool definitions
 tests/                    # Vitest, with report fixtures
 examples/                 # sample reports and Claude Desktop config
