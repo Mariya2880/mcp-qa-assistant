@@ -3,3 +3,6 @@ dist/
 coverage/
 .env
 .DS_Store
+
+# HTML summaries written by export_run_summary
+qa-summary.html
