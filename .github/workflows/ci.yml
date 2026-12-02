@@ -24,3 +24,19 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+
+      # The built package as a pipeline would use it: commands, exit codes and the HTML artifact.
+      - name: CLI smoke test
+        run: |
+          node dist/index.js help
+          node dist/index.js summary examples/sample-report.json --out "$RUNNER_TEMP/qa-summary.html" --title "Sample run"
+          # The sample run has a failing @smoke test, so the release gate must fail.
+          if node dist/index.js summary examples/sample-report.json --out "$RUNNER_TEMP/gate.html" --fail-on block; then
+            echo "::error::--fail-on block should have failed for the sample report"; exit 1
+          fi
+      - name: Upload sample summary
+        uses: actions/upload-artifact@v4
+        with:
+          name: sample-qa-summary
+          path: ${{ runner.temp }}/qa-summary.html
+          retention-days: 14

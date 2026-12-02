@@ -1,7 +1,7 @@
 {
   "name": "mcp-qa-assistant",
   "version": "0.1.0",
-  "description": "MCP server that gives AI assistants QA tools: read Playwright reports, triage failures, draft bug reports",
+  "description": "MCP server and CLI for QA: read Playwright reports, triage failures, draft bug reports, trace acceptance criteria, gate releases",
   "main": "dist/index.js",
   "scripts": {
     "build": "tsc -p tsconfig.build.json",

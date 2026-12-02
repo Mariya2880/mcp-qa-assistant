@@ -249,6 +249,38 @@ npx @modelcontextprotocol/inspector node dist/index.js
 
 Then call `list_failures` with `reportPath` set to `examples/sample-report.json`.
 
+### Use in CI (command line)
+
+The same features run without an AI client. With arguments, the server becomes a command-line tool with exit codes, so a pipeline step can **gate a release** or **enforce requirement coverage**:
+
+```bash
+node dist/index.js summary report.json --out qa-summary.html --fail-on block   # exit 1 if a @smoke/@e2e/@security test failed
+node dist/index.js trace report.json --criteria acceptance-criteria.txt        # exit 1 if a criterion is failing or untested
+node dist/index.js help
+```
+
+| Exit code | Meaning |
+|---|---|
+| 0 | OK |
+| 1 | The gate failed (verdict too severe, or a criterion failing or without a test) |
+| 2 | Usage or input error (bad option, unreadable report or criteria file) |
+
+`--fail-on` accepts `block` (critical-path failures) or `warn` (any failure, or tests that only passed on retry); the default is `never`. `trace --allow-uncovered` fails only on failing tests, useful while coverage is still being built up. The criteria file holds one criterion per line (`AC-1: …`); lines starting with `#` are ignored.
+
+A GitHub Actions step in a Playwright project:
+
+```yaml
+- run: npx playwright test --reporter=json > report.json || true   # let the gate decide
+- run: node mcp-qa-assistant/dist/index.js summary report.json --out qa-summary.html --fail-on block
+- uses: actions/upload-artifact@v4
+  if: ${{ !cancelled() }}
+  with:
+    name: qa-summary
+    path: qa-summary.html
+```
+
+This repository's own CI runs these commands against the sample report on every PR and publishes the result as the `sample-qa-summary` artifact.
+
 ### Example prompts
 - *"Read `./report.json` and tell me what failed and what is flaky."*
 - *"Show me the details of the checkout failure. Which step failed?"*
@@ -276,12 +308,13 @@ Then call `list_failures` with `reportPath` set to `examples/sample-report.json`
 - **Evidence travels with the bug.** The Jira export uploads the screenshot, trace and video from every failing attempt (traces are often only recorded on retry). Missing, inline or oversized files (over Jira's default 10 MB) are listed as "not attached" with the reason, never dropped silently. The issue is created first; if the upload then fails, the result says so and keeps the issue, rather than reporting an error for something that half-succeeded. GitHub's issues API has no file upload, so GitHub issues list the evidence paths instead.
 - **Traceability you can trust.** Only an explicit link (the criterion ID as a tag or annotation) counts as coverage. Keyword overlap is shown as a *possible* match to confirm, because "the test title mentions the cart" is not the same as "the cart rule is tested". A linked test that is flaky counts as failing coverage: a criterion that only sometimes passes is not met.
 - **A summary anyone can open.** `export_run_summary` writes one HTML file with inline CSS and no scripts or external assets, so it can be attached to a ticket, emailed or kept as a CI artifact and still render. Everything taken from the report is HTML-escaped, because error messages can contain markup. It only ever writes `.html` files and never creates folders.
+- **One codebase, two front doors.** Started without arguments it is an MCP server; with arguments it is a CLI. Both call the same functions, so the summary an AI writes and the one CI writes are identical. Exit codes separate "the check failed" (1) from "the command was wrong" (2), so a pipeline never mistakes a typo for a failed release.
 - **A verdict, not just numbers.** The page opens with one line a release meeting can act on: a failing `@smoke`/`@e2e`/`@security` test means "not release-ready"; other failures or flaky tests mean "review first".
 - **Prompt and tool work as a pair.** `test_cases_from_story` assigns `AC-n` IDs and recommends the `@AC-n` tag for every case to automate; `trace_acceptance_criteria` later checks exactly those tags against a real run. Test design and test results stay connected.
 
 ## Testing
 
-125 Vitest tests. Tool tests connect a **real MCP client over an in-memory transport**, so they exercise the actual JSON-RPC surface and input schemas, not internal functions. They cover parsing, outcome mapping, step and error extraction, flaky handling, run comparison, flakiness history, GitHub and Jira export (with the APIs mocked, so tests never create real issues), Markdown-to-ADF conversion, requirements tracing (explicit vs possible links, status rules), the HTML summary (verdict rules, HTML escaping, no external resources, file-writing safety), the test-case prompt (listed and served over MCP), evidence collection and upload (against real files in a temporary folder), bad input, schema validation and the full bug-report content.
+138 Vitest tests. Tool tests connect a **real MCP client over an in-memory transport**, so they exercise the actual JSON-RPC surface and input schemas, not internal functions. They cover parsing, outcome mapping, step and error extraction, flaky handling, run comparison, flakiness history, GitHub and Jira export (with the APIs mocked, so tests never create real issues), Markdown-to-ADF conversion, requirements tracing (explicit vs possible links, status rules), the command-line mode (commands, options, exit codes for every gate), the HTML summary (verdict rules, HTML escaping, no external resources, file-writing safety), the test-case prompt (listed and served over MCP), evidence collection and upload (against real files in a temporary folder), bad input, schema validation and the full bug-report content.
 
 | Script | Purpose |
 | --- | --- |
@@ -297,7 +330,8 @@ CI runs lint, typecheck, tests and build on every pull request.
 
 ```
 src/
-├── index.ts              # stdio entry point
+├── index.ts              # entry point: MCP server (no args) or CLI (with args)
+├── cli.ts                # summary / trace commands with exit codes
 ├── server.ts             # creates the server and registers tools and prompts
 ├── report/
 │   ├── types.ts          # Zod schema for Playwright's JSON report
@@ -317,7 +351,7 @@ docs/                     # images for this README
 
 ## Roadmap
 - Export to Linear and Azure DevOps with the same dry-run-first design
-- Publish the HTML summary from CI as a build artifact
+- Publish the package so CI can run it with `npx` instead of a clone
 
 Related project: **[playwright-ts-e2e-framework](https://github.com/Mariya2880/playwright-ts-e2e-framework)**, whose reports this server reads.
 
