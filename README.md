@@ -319,12 +319,15 @@ This repository's own CI runs these commands against the sample report on every 
 | Script | Purpose |
 | --- | --- |
 | `npm test` | Run the test suite |
+| `npm run test:coverage` | Tests with a coverage report (`coverage/index.html`) and minimum thresholds |
 | `npm run lint` | ESLint |
 | `npm run typecheck` | Strict TypeScript |
 | `npm run build` | Compile to `dist/` |
 | `npm run dev` | Run from TypeScript source |
 
-CI runs lint, typecheck, tests and build on every pull request.
+**Coverage:** about 95% of statements and lines, 85% of branches. CI enforces minimums (90% statements, lines and functions, 80% branches), so a change that removes tests or adds untested code fails the build. Each run shows a coverage table in the job summary and uploads the full HTML report.
+
+CI runs lint, typecheck, tests with coverage, build and a smoke test of the built CLI on every pull request (Node 22). **Dependabot** opens weekly update PRs for npm packages and GitHub Actions, grouped so tooling updates arrive as one PR, and each one goes through the same CI before it can be merged.
 
 ## Project structure
 
@@ -347,6 +350,7 @@ src/
 tests/                    # Vitest, with report fixtures
 examples/                 # sample reports and Claude Desktop config
 docs/                     # images for this README
+scripts/                  # small Node scripts used by CI
 ```
 
 ## Roadmap
