@@ -9,20 +9,38 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  # Node 20 reached end of life in April 2026; 22 is the maintained LTS line.
+  NODE_VERSION: 22
+
 jobs:
   checks:
     name: Lint, typecheck, test & build
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
-          node-version: 20
+          node-version: ${{ env.NODE_VERSION }}
           cache: npm
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
-      - run: npm test
+
+      # Fails if coverage drops below the thresholds in vitest.config.ts.
+      - run: npm run test:coverage
+      - name: Coverage summary
+        if: ${{ !cancelled() }}
+        run: node scripts/coverage-summary.mjs >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload coverage report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v5
+        with:
+          name: coverage-report
+          path: coverage/
+          retention-days: 14
+
       - run: npm run build
 
       # The built package as a pipeline would use it: commands, exit codes and the HTML artifact.
@@ -35,7 +53,7 @@ jobs:
             echo "::error::--fail-on block should have failed for the sample report"; exit 1
           fi
       - name: Upload sample summary
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: sample-qa-summary
           path: ${{ runner.temp }}/qa-summary.html
