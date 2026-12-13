@@ -327,7 +327,7 @@ This repository's own CI runs these commands against the sample report on every 
 
 **Coverage:** about 95% of statements and lines, 85% of branches. CI enforces minimums (90% statements, lines and functions, 80% branches), so a change that removes tests or adds untested code fails the build. Each run shows a coverage table in the job summary and uploads the full HTML report.
 
-CI runs lint, typecheck, tests with coverage, build and a smoke test of the built CLI on every pull request (Node 22). **Dependabot** opens weekly update PRs for npm packages and GitHub Actions, grouped so tooling updates arrive as one PR, and each one goes through the same CI before it can be merged.
+CI runs lint, typecheck, tests with coverage, build and a smoke test of the built CLI on every pull request (Node 22). **Dependabot** opens weekly update PRs for npm packages and GitHub Actions, grouped so tooling updates arrive as one PR, and each one goes through the same CI before it can be merged. Major updates that break the toolchain are held back with an explicit rule and a reason: TypeScript 7 is ignored until typescript-eslint supports it, after it was found to break `npm ci`.
 
 ## Project structure
 
