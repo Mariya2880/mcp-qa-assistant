@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { registerReportTools } from './tools/reportTools.js';
 import { registerBugReportTool } from './tools/bugReportTool.js';
@@ -10,7 +11,8 @@ import { registerSummaryTool, type SummaryOptions } from './tools/summaryTool.js
 import { registerTestCasesPrompt } from './prompts/testCasesPrompt.js';
 
 export const SERVER_NAME = 'mcp-qa-assistant';
-export const SERVER_VERSION = '0.1.0';
+// package.json is the single source of the version (src/ and dist/ both sit one level below it).
+export const SERVER_VERSION: string = (createRequire(import.meta.url)('../package.json') as { version: string }).version;
 
 /**
  * Builds the MCP server and registers its tools and prompts.
