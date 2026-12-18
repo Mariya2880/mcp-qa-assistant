@@ -4,6 +4,7 @@ import { collectTests, loadReport, ReportError } from './report/parse.js';
 import { formatTrace, parseCriteria, traceCriteria } from './report/trace.js';
 import { writeRunSummary } from './report/writeSummary.js';
 import type { Verdict } from './report/summary.js';
+import { SERVER_NAME, SERVER_VERSION } from './server.js';
 
 /**
  * Command-line mode, for CI pipelines and people without an AI client. Same logic as the MCP tools,
@@ -23,7 +24,8 @@ export const USAGE = `Usage:
       Map acceptance criteria (one per line, "AC-1: ...") to tests tagged @AC-1.
       Exits 1 if a criterion's tests fail, or if it has no linked test.
       --allow-uncovered       Only fail on failing tests, not on criteria without tests
-  mcp-qa-assistant help                    Show this help`;
+  mcp-qa-assistant help                    Show this help
+  mcp-qa-assistant --version               Show the version`;
 
 export interface CliIo {
   out: (line: string) => void;
@@ -108,6 +110,10 @@ export async function runCli(argv: string[], io: CliIo = defaultIo): Promise<num
         return await summaryCommand(rest, io);
       case 'trace':
         return await traceCommand(rest, io);
+      case '--version':
+      case '-v':
+        io.out(`${SERVER_NAME} ${SERVER_VERSION}`);
+        return 0;
       case 'help':
       case '--help':
       case '-h':

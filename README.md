@@ -3,8 +3,11 @@
 [![CI](https://github.com/Mariya2880/mcp-qa-assistant/actions/workflows/ci.yml/badge.svg)](https://github.com/Mariya2880/mcp-qa-assistant/actions/workflows/ci.yml)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
 ![MCP](https://img.shields.io/badge/Model_Context_Protocol-server-6E56CF)
+[![Release](https://img.shields.io/github/v/release/Mariya2880/mcp-qa-assistant)](https://github.com/Mariya2880/mcp-qa-assistant/releases)
 
 An **MCP (Model Context Protocol) server** that gives AI assistants such as Claude practical QA tools for triaging test runs. It reads a Playwright JSON report, lists what failed or flaked, explains a single failure down to the failing step, drafts a bug report that is ready to review, can file it as a GitHub or Jira issue (after a preview), and exports a one-page HTML summary for people who don't use an AI client. It also works before the code exists: it turns user stories into test cases and traces acceptance criteria to the tests that cover them.
+
+Current version: **1.0.0**. What changed in each release is in [CHANGELOG.md](CHANGELOG.md).
 
 **Why:** triaging a red CI run means opening the report, finding the failures, reading errors and digging out traces. This server gives an assistant structured access to the same information, so you can ask *"what broke in last night's run, and draft the bug for the checkout failure"* and get an answer based on the actual report.
 
@@ -257,6 +260,7 @@ The same features run without an AI client. With arguments, the server becomes a
 node dist/index.js summary report.json --out qa-summary.html --fail-on block   # exit 1 if a @smoke/@e2e/@security test failed
 node dist/index.js trace report.json --criteria acceptance-criteria.txt        # exit 1 if a criterion is failing or untested
 node dist/index.js help
+node dist/index.js --version
 ```
 
 | Exit code | Meaning |
@@ -314,7 +318,7 @@ This repository's own CI runs these commands against the sample report on every 
 
 ## Testing
 
-138 Vitest tests. Tool tests connect a **real MCP client over an in-memory transport**, so they exercise the actual JSON-RPC surface and input schemas, not internal functions. They cover parsing, outcome mapping, step and error extraction, flaky handling, run comparison, flakiness history, GitHub and Jira export (with the APIs mocked, so tests never create real issues), Markdown-to-ADF conversion, requirements tracing (explicit vs possible links, status rules), the command-line mode (commands, options, exit codes for every gate), the HTML summary (verdict rules, HTML escaping, no external resources, file-writing safety), the test-case prompt (listed and served over MCP), evidence collection and upload (against real files in a temporary folder), bad input, schema validation and the full bug-report content.
+142 Vitest tests. Tool tests connect a **real MCP client over an in-memory transport**, so they exercise the actual JSON-RPC surface and input schemas, not internal functions. They cover parsing, outcome mapping, step and error extraction, flaky handling, run comparison, flakiness history, GitHub and Jira export (with the APIs mocked, so tests never create real issues), Markdown-to-ADF conversion, requirements tracing (explicit vs possible links, status rules), the command-line mode (commands, options, exit codes for every gate), the HTML summary (verdict rules, HTML escaping, no external resources, file-writing safety), the test-case prompt (listed and served over MCP), evidence collection and upload (against real files in a temporary folder), bad input, schema validation and the full bug-report content.
 
 | Script | Purpose |
 | --- | --- |
