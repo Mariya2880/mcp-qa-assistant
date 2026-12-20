@@ -5,6 +5,17 @@ All notable changes to this project are documented here. The format follows
 [Semantic Versioning](https://semver.org/): a new tool or option is a minor version, a changed or
 removed tool input or output is a major version.
 
+## [Unreleased]
+
+### Added
+- Run without cloning: `npx -y github:Mariya2880/mcp-qa-assistant` installs and builds the package
+  straight from GitHub (`prepare` script). Claude Desktop, Claude Code and CI examples use it.
+- CI installs each pull request's exact commit with `npx` as a smoke test, so a broken install is
+  caught before a release.
+
+### Changed
+- The package contains only what users need (`dist`, README, CHANGELOG, LICENSE).
+
 ## [1.0.0] - 2026-12-18
 
 First stable release: 10 MCP tools, 1 MCP prompt and a CLI for CI pipelines, built in 19 pull
@@ -53,4 +64,5 @@ requests between 18 November and 16 December 2026.
   TypeScript 6, and Dependabot now holds back TypeScript major updates with a documented
   reason (#17, #18).
 
+[Unreleased]: https://github.com/Mariya2880/mcp-qa-assistant/compare/v1.0.0...HEAD
 [1.0.0]: https://github.com/Mariya2880/mcp-qa-assistant/releases/tag/v1.0.0
