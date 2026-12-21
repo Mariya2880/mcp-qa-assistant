@@ -1,8 +1,8 @@
 {
   "mcpServers": {
     "qa-assistant": {
-      "command": "npx",
-      "args": ["-y", "github:Mariya2880/mcp-qa-assistant#v1.0.0"]
+      "command": "node",
+      "args": ["/ABSOLUTE/PATH/TO/mcp-qa-assistant/dist/index.js"]
     }
   }
 }

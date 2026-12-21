@@ -52,16 +52,14 @@ jobs:
           if node dist/index.js summary examples/sample-report.json --out "$RUNNER_TEMP/gate.html" --fail-on block; then
             echo "::error::--fail-on block should have failed for the sample report"; exit 1
           fi
-      # What users run: install this exact commit straight from GitHub with npx, which builds it through the
-      # `prepare` script. Catches a broken install (missing build step, wrong `files` list) before release.
-      - name: npx install smoke test
-        if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
-        env:
-          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+      # Install the package exactly as npm builds it (prepare script, `files` list) and run it outside the repo.
+      # A packed file works with every npm version; `npx github:...` does not (npm 10 bug, npm 12 blocks git installs).
+      - name: Packaged install smoke test
         run: |
+          tarball=$(npm pack --silent --pack-destination "$RUNNER_TEMP")
           cd "$RUNNER_TEMP"
-          npx -y "github:$GITHUB_REPOSITORY#$COMMIT" --version
-          npx -y "github:$GITHUB_REPOSITORY#$COMMIT" summary "$GITHUB_WORKSPACE/examples/sample-report.json" --out npx-summary.html
+          npx -y "./$tarball" --version
+          npx -y "./$tarball" summary "$GITHUB_WORKSPACE/examples/sample-report.json" --out packed-summary.html
 
       - name: Upload sample summary
         uses: actions/upload-artifact@v7
