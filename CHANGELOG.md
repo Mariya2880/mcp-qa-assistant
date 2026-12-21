@@ -8,13 +8,22 @@ removed tool input or output is a major version.
 ## [Unreleased]
 
 ### Added
-- Run without cloning: `npx -y github:Mariya2880/mcp-qa-assistant` installs and builds the package
-  straight from GitHub (`prepare` script). Claude Desktop, Claude Code and CI examples use it.
-- CI installs each pull request's exact commit with `npx` as a smoke test, so a broken install is
-  caught before a release.
+
+- `prepare` script: `npm ci` in a clone also builds `dist/`, and npm builds the package when
+  installing from git. With npm 11, `npx -y github:Mariya2880/mcp-qa-assistant` runs it without
+  cloning (npm 12 needs `--allow-git=all`; npm 10 has a bug with git packages that need a build).
+- CI packs the package and installs that file outside the repo as a smoke test, so a broken
+  install (missing build, wrong file list) is caught before a release.
 
 ### Changed
+
 - The package contains only what users need (`dist`, README, CHANGELOG, LICENSE).
+
+### Fixed
+
+- The first install smoke test ran `npx github:...`, which fails on npm 10 (the version Node 22
+  ships) and turned CI red after #21. It now tests the packed package, which works with npm 10,
+  11 and 12.
 
 ## [1.0.0] - 2026-12-18
 

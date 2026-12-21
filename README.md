@@ -178,22 +178,21 @@ The developer can open the trace straight from the ticket at [trace.playwright.d
 
 ## Getting started
 
-No clone needed: `npx` installs and builds it straight from GitHub (Node 20 or later).
-
-```bash
-npx -y github:Mariya2880/mcp-qa-assistant --version
-npx -y github:Mariya2880/mcp-qa-assistant summary report.json --out qa-summary.html
-```
-
-The first run takes a few seconds while npm builds the package; later runs use the cache. To pin a release, add the tag: `github:Mariya2880/mcp-qa-assistant#v1.0.0`.
-
-To work on the code instead:
-
 ```bash
 git clone https://github.com/Mariya2880/mcp-qa-assistant.git
 cd mcp-qa-assistant
-npm ci          # also builds dist/ (prepare script)
+npm ci          # installs dependencies and builds dist/ (prepare script)
 ```
+
+**Without cloning**, `npx` can install it straight from GitHub, depending on your npm version (`npm --version`):
+
+| npm | Command |
+|---|---|
+| 11 | `npx -y github:Mariya2880/mcp-qa-assistant#v1.0.0 --version` |
+| 12 | `npx -y --allow-git=all github:Mariya2880/mcp-qa-assistant#v1.0.0 --version` (npm 12 blocks installs from git unless you opt in) |
+| 10 | Not supported: an npm 10 bug breaks git packages that need a build step (`GitFetcher requires an Arborist constructor`). Use the clone above, or `npm install -g npm@11`. |
+
+The examples below use the clone; with `npx`, replace `node /ABSOLUTE/PATH/TO/mcp-qa-assistant/dist/index.js` by the `npx` command for your npm version.
 
 Generate a report in any Playwright project:
 
@@ -208,14 +207,14 @@ Add the server to `claude_desktop_config.json` (**Settings → Developer → Edi
 {
   "mcpServers": {
     "qa-assistant": {
-      "command": "npx",
-      "args": ["-y", "github:Mariya2880/mcp-qa-assistant#v1.0.0"]
+      "command": "node",
+      "args": ["/ABSOLUTE/PATH/TO/mcp-qa-assistant/dist/index.js"]
     }
   }
 }
 ```
 
-A copy is in [`examples/claude_desktop_config.json`](examples/claude_desktop_config.json). With a local clone, use `"command": "node"` and `"args": ["/ABSOLUTE/PATH/TO/mcp-qa-assistant/dist/index.js"]` instead.
+A copy is in [`examples/claude_desktop_config.json`](examples/claude_desktop_config.json). With npm 11 you can skip the clone: `"command": "npx"`, `"args": ["-y", "github:Mariya2880/mcp-qa-assistant#v1.0.0"]`.
 
 ### Creating GitHub issues (optional)
 `export_bug_to_github` previews by default and needs no setup. To let it actually create issues, create a [fine-grained personal access token](https://github.com/settings/personal-access-tokens) limited to the target repository with **Issues: Read and write**, and pass it to the server as an environment variable:
@@ -224,8 +223,8 @@ A copy is in [`examples/claude_desktop_config.json`](examples/claude_desktop_con
 {
   "mcpServers": {
     "qa-assistant": {
-      "command": "npx",
-      "args": ["-y", "github:Mariya2880/mcp-qa-assistant#v1.0.0"],
+      "command": "node",
+      "args": ["/ABSOLUTE/PATH/TO/mcp-qa-assistant/dist/index.js"],
       "env": { "GITHUB_TOKEN": "github_pat_..." }
     }
   }
@@ -250,14 +249,14 @@ If your project calls bugs something else (for example "Defect"), pass `issueTyp
 ### Use with Claude Code
 
 ```bash
-claude mcp add --transport stdio qa-assistant -- npx -y github:Mariya2880/mcp-qa-assistant#v1.0.0
+claude mcp add --transport stdio qa-assistant -- node /ABSOLUTE/PATH/TO/mcp-qa-assistant/dist/index.js
 ```
 
 ### Try it without an AI client
 The MCP Inspector lets you call each tool by hand:
 
 ```bash
-npx @modelcontextprotocol/inspector npx -y github:Mariya2880/mcp-qa-assistant
+npx @modelcontextprotocol/inspector node dist/index.js
 ```
 
 Then call `list_failures` with `reportPath` set to the absolute path of any Playwright JSON report, for example this repo's `examples/sample-report.json`.
@@ -267,11 +266,10 @@ Then call `list_failures` with `reportPath` set to the absolute path of any Play
 The same features run without an AI client. With arguments, the server becomes a command-line tool with exit codes, so a pipeline step can **gate a release** or **enforce requirement coverage**:
 
 ```bash
-QA="npx -y github:Mariya2880/mcp-qa-assistant#v1.0.0"
-$QA summary report.json --out qa-summary.html --fail-on block   # exit 1 if a @smoke/@e2e/@security test failed
-$QA trace report.json --criteria acceptance-criteria.txt        # exit 1 if a criterion is failing or untested
-$QA help
-$QA --version
+node dist/index.js summary report.json --out qa-summary.html --fail-on block   # exit 1 if a @smoke/@e2e/@security test failed
+node dist/index.js trace report.json --criteria acceptance-criteria.txt        # exit 1 if a criterion is failing or untested
+node dist/index.js help
+node dist/index.js --version
 ```
 
 | Exit code | Meaning |
@@ -286,7 +284,10 @@ A GitHub Actions step in a Playwright project:
 
 ```yaml
 - run: npx playwright test --reporter=json > report.json || true   # let the gate decide
-- run: npx -y github:Mariya2880/mcp-qa-assistant#v1.0.0 summary report.json --out qa-summary.html --fail-on block
+- run: |
+    git clone --depth 1 --branch v1.0.0 https://github.com/Mariya2880/mcp-qa-assistant "$RUNNER_TEMP/qa"
+    npm ci --prefix "$RUNNER_TEMP/qa"   # also builds dist/
+    node "$RUNNER_TEMP/qa/dist/index.js" summary report.json --out qa-summary.html --fail-on block
 - uses: actions/upload-artifact@v4
   if: ${{ !cancelled() }}
   with:
@@ -294,7 +295,7 @@ A GitHub Actions step in a Playwright project:
     path: qa-summary.html
 ```
 
-This repository's own CI runs these commands against the sample report on every PR, installs the PR's exact commit from GitHub with `npx` to prove the install works, and publishes the result as the `sample-qa-summary` artifact.
+This repository's own CI runs these commands against the sample report on every PR, packs the package and installs that file outside the repo to prove the install works, and publishes the result as the `sample-qa-summary` artifact.
 
 ### Example prompts
 - *"Read `./report.json` and tell me what failed and what is flaky."*
